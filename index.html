@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>TVcabinet Clock (v15 Test 2)</title>
+    <title>TVcabinet Clock (v15 Test)</title>
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icon.png">
     <style>
@@ -18,10 +18,9 @@
             --bg-color: #000000;
             --color-a: #52a9ff;
             --color-b: #52a9ff;
-            --color-c: #ffffff;
-            /* Explicitly defined Color C */
+            --color-c: color-mix(in srgb, white 80%, var(--color-a));
             --text-color-night: #ff0000;
-            --liquid-opacity: 0.25;
+            --liquid-opacity: 0.3;
             --scale-color: #ffffff;
             --scale-width: 1.5;
         }
@@ -44,24 +43,6 @@
             inherits: true;
         }
 
-        /* Optimization: Define --wave-x as a property to allow smooth interpolation */
-        @property --wave-x {
-            syntax: '<length>';
-            initial-value: 0px;
-            inherits: true;
-        }
-
-        /* Core Animation: Cycle from 0 to -100vw */
-        @keyframes wave-cycle {
-            0% {
-                --wave-x: 0vw;
-            }
-
-            100% {
-                --wave-x: -100vw;
-            }
-        }
-
         body {
             --wave-height: 75px;
             /* Default Medium */
@@ -75,10 +56,6 @@
             overflow: hidden;
             user-select: none;
             -webkit-user-select: none;
-
-            /* Apply the animation to body so all children (surface + swap mask) inherit the syncing variable */
-            animation: wave-cycle 5s linear infinite;
-            animation-play-state: running;
         }
 
         #liquid-container {
@@ -105,8 +82,7 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background-color: var(--color-c);
-            /* Logic v2: C is Liquid */
+            background-color: var(--color-a);
             opacity: var(--liquid-opacity);
             transition: background-color 2s ease;
         }
@@ -117,8 +93,7 @@
             left: 0;
             width: 200%;
             height: var(--wave-height);
-            background-color: var(--color-c);
-            /* Logic v2: C is Liquid */
+            background-color: var(--color-a);
             opacity: var(--liquid-opacity);
             mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 100' preserveAspectRatio='none'%3E%3Cpath d='M0,50 Q250,0 500,50 T1000,50 L1000,100 L0,100 Z' fill='black' /%3E%3C/svg%3E");
             -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 100' preserveAspectRatio='none'%3E%3Cpath d='M0,50 Q250,0 500,50 T1000,50 L1000,100 L0,100 Z' fill='black' /%3E%3C/svg%3E");
@@ -126,9 +101,9 @@
             -webkit-mask-size: 50% 100%;
             mask-repeat: repeat-x;
             -webkit-mask-repeat: repeat-x;
-            /* JS Controlled Animation for Sync -> Now CSS Driven via --wave-x */
+            /* JS Controlled Animation for Sync */
             /* width: 200% so we translate from 0 to -50% (which is -100vw) */
-            transform: translateX(var(--wave-x));
+            transform: translateX(var(--wave-x, 0px));
             /* will-change removed for power saving */
             transition: background-color 2s ease;
         }
@@ -196,12 +171,9 @@
             left: 0;
             width: calc(8px * var(--scale-width));
             height: calc(1.5px * var(--scale-width));
-            background-color: white;
-            /* Logic v2: Fixed White */
+            background-color: var(--scale-color);
             opacity: 0.7;
             transition: all 0.3s ease;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-            /* Contrast */
         }
 
         .scale-mark.medium {
@@ -220,7 +192,7 @@
             width: calc(28px * var(--scale-width)) !important;
             height: calc(3.5px * var(--scale-width)) !important;
             opacity: 1 !important;
-            box-shadow: 0 0 8px white;
+            box-shadow: 0 0 8px var(--scale-color);
         }
 
         #liquid-second-label {
@@ -228,10 +200,7 @@
             left: 25px;
             bottom: 10px;
             font-size: 18px;
-            color: white;
-            /* Logic v2: Consistent with scale */
-            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-            /* Contrast */
+            color: var(--color-a);
             font-weight: 700;
             z-index: 6;
             transition: bottom 0.3s ease, top 0.3s ease, color 2s ease;
@@ -319,12 +288,8 @@
             font-size: 20vw;
             margin: 0 -1vw;
             padding-bottom: 2vw;
-            color: white;
-            /* Logic v2: Fixed White */
-            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
-            /* Contrast for white liquid */
-            mix-blend-mode: normal;
-            /* Remove screen blend to ensure visibility on light bg */
+            color: var(--color-c);
+            mix-blend-mode: screen;
             position: relative;
             z-index: 2;
             transition: color 2s ease, font-size 0.5s ease;
@@ -395,11 +360,8 @@
         #date {
             position: fixed;
             font-size: 4vw;
-            color: white;
-            /* Logic v2: Fixed White */
-            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
-            /* Contrast */
-            opacity: 0.9;
+            color: var(--color-a);
+            opacity: 0.8;
             font-weight: 700;
             letter-spacing: 2px;
             z-index: 25;
@@ -412,10 +374,7 @@
             position: fixed;
             font-size: 5vw;
             font-weight: 800;
-            color: white;
-            /* Logic v2: Fixed White */
-            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
-            /* Contrast */
+            color: var(--color-c);
             opacity: 0;
             display: none;
             z-index: 25;
@@ -1242,9 +1201,9 @@
         <div class="panel-section">
             <div class="panel-title">顏色濃度</div>
             <div class="panel-options">
-                <div class="panel-option" data-setting="opacity" data-value="0.2">淡</div>
-                <div class="panel-option active" data-setting="opacity" data-value="0.25">標準</div>
-                <div class="panel-option" data-setting="opacity" data-value="0.35">濃</div>
+                <div class="panel-option" data-setting="opacity" data-value="0.15">淡</div>
+                <div class="panel-option active" data-setting="opacity" data-value="0.3">標準</div>
+                <div class="panel-option" data-setting="opacity" data-value="0.5">濃</div>
             </div>
         </div>
         <div class="panel-section">
@@ -1349,41 +1308,41 @@
     <script>
         const BURN_IN_INTERVAL = 60000, MAX_JITTER = 20;
         const PALETTE_DATA = [
-            { name: "經典藍", colors: ['#4facfe', '#00f2fe', '#4facfe'], enabled: true },
-            { name: "日落氛圍", colors: ['#ff512f', '#dd2476', '#ff512f'], enabled: true },
-            { name: "極光綠", colors: ['#0ba360', '#ccff00', '#3cba92'], enabled: true },
-            { name: "皇家紫", colors: ['#667eea', '#E6E6FA', '#764ba2'], enabled: true },
-            { name: "電光紫", colors: ['#fe5196', '#00FFFF', '#f77062'], enabled: true },
-            { name: "流金歲月", colors: ['#f6d365', '#FFFACD', '#fda085'], enabled: true },
-            { name: "午夜霓虹", colors: ['#FF00FF', '#00c6fb', '#005bea'], enabled: true },
-            { name: "甜蜜晨光", colors: ['#fa709a', '#fee140', '#fa709a'], enabled: true },
-            { name: "春意盎然", colors: ['#FFB7B2', '#38f9d7', '#43e97b'], enabled: true },
-            { name: "珊瑚日落", colors: ['#feca57', '#FFE5B4', '#ff6b6b'], enabled: true },
-            { name: "海洋微風", colors: ['#0abde3', '#F0FFFF', '#48dbfb'], enabled: true },
-            { name: "熱帶烈火", colors: ['#f39c12', '#FFFF00', '#ee5a6f'], enabled: true },
-            { name: "深邃紫", colors: ['#5f27cd', '#D8BFD8', '#341f97'], enabled: true },
-            { name: "清新薄荷", colors: ['#1dd1a1', '#F5FFFA', '#00d2d3'], enabled: true },
-            { name: "糖果夢境", colors: ['#feca57', '#81ecec', '#ff9ff3'], enabled: true },
-            { name: "天空藍", colors: ['#54a0ff', '#FFFFFF', '#2e86de'], enabled: true },
-            { name: "火熱紅", colors: ['#ff4757', '#FFA500', '#ff6348'], enabled: true },
-            { name: "翡翠綠", colors: ['#1abc9c', '#A2F2D8', '#16a085'], enabled: true },
-            { name: "霓虹紫", colors: ['#e056fd', '#7efff5', '#686de0'], enabled: true },
-            { name: "黃金橙", colors: ['#ffd32a', '#FFFFE0', '#ff8c00'], enabled: true },
-            { name: "草莓牛奶", colors: ['#ff4d6d', '#ff9add', '#fecfef'], enabled: true }, /* B is Pink */
-            { name: "草莓抹茶", colors: ['#ff4d6d', '#a8e063', '#fecfef'], enabled: true },
-            { name: "綠迷彩", colors: ['#4b5320', '#8f9779', '#56ab2f'], enabled: true },   /* A:Army, B:Sage, C:Matcha */
-            { name: "白迷彩", colors: ['#607d8b', '#cfd8dc', '#ffffff'], enabled: true },   /* A:Grey, B:LightGrey, C:White */
+            { name: "經典藍", colors: ['#4facfe', '#00f2fe'], enabled: true },
+            { name: "日落氛圍", colors: ['#ff512f', '#dd2476'], enabled: true }, /* Adjusted to Bloody Mary / Deep Sunset */
+            { name: "極光綠", colors: ['#0ba360', '#3cba92'], enabled: true },
+            { name: "皇家紫", colors: ['#667eea', '#764ba2'], enabled: true },
+            { name: "電光紫", colors: ['#f77062', '#fe5196'], enabled: true },
+            { name: "流金歲月", colors: ['#f6d365', '#fda085'], enabled: true },
+            { name: "午夜霓虹", colors: ['#00c6fb', '#005bea'], enabled: true },
+            { name: "甜蜜晨光", colors: ['#fa709a', '#fee140'], enabled: true },
+            { name: "春意盎然", colors: ['#43e97b', '#38f9d7'], enabled: true },
+            { name: "珊瑚日落", colors: ['#ff6b6b', '#feca57'], enabled: true },
+            { name: "海洋微風", colors: ['#48dbfb', '#0abde3'], enabled: true },
+            { name: "熱帶烈火", colors: ['#ee5a6f', '#f39c12'], enabled: true },
+            { name: "深邃紫", colors: ['#5f27cd', '#341f97'], enabled: true },
+            { name: "清新薄荷", colors: ['#00d2d3', '#1dd1a1'], enabled: true },
+            { name: "糖果夢境", colors: ['#ff9ff3', '#feca57'], enabled: true },
+            { name: "天空藍", colors: ['#54a0ff', '#2e86de'], enabled: true },
+            { name: "火熱紅", colors: ['#ff6348', '#ff4757'], enabled: true },
+            { name: "翡翠綠", colors: ['#1abc9c', '#16a085'], enabled: true },
+            { name: "霓虹紫", colors: ['#e056fd', '#686de0'], enabled: true },
+            { name: "黃金橙", colors: ['#ffd32a', '#ff8c00'], enabled: true },
+            { name: "草莓牛奶", colors: ['#ff4d6d', '#fecfef'], enabled: true }, /* Adjusted Pink */
+            { name: "草莓抹茶", colors: ['#ff4d6d', '#a8e063'], enabled: true }, /* Adjusted Pink */
+            { name: "抹茶拿鐵", colors: ['#56ab2f', '#FFF6E5'], enabled: true }, /* New - Green + Creamy White */
+            { name: "自由國度", colors: ['#ffffff', '#3c3b6e'], enabled: true }  /* Adjusted - Liquid (A) White, Digits (B) US Blue */
         ];
 
         let isNightMode = false, isBlinking = true, isLiquidVisible = true, is24Hour = true, isDateVisible = true, currentPaletteIndex = 0, lastHours = '';
         let availablePaletteIndices = []; // Smart Shuffle Bag
-        let liquidSettings = { opacity: 0.25, rise: 'smooth', surface: 'wave', interact: false, reset: 'instant', scaleWidth: 1.5, waterFill: true, waveHeight: 75 };
+        let liquidSettings = { opacity: 0.3, rise: 'smooth', surface: 'wave', interact: false, reset: 'instant', scaleWidth: 1.5, waterFill: true, waveHeight: 75 };
 
         // Performance Mode: 'standard', 'powersave', 'ultrasave'
         let performanceMode = 'powersave';
         const PERF_CONFIGS = {
-            standard: { waveFPS: 'CSS', digitAnim: '旋轉 + 縮放', duration: '3 秒', gpu: '啟用', warnings: [] },
-            powersave: { waveFPS: 'CSS', digitAnim: '淡入淡出', duration: '0.5 秒', gpu: '停用', warnings: [] },
+            standard: { waveFPS: 30, digitAnim: '旋轉 + 縮放', duration: '3 秒', gpu: '啟用', warnings: [] },
+            powersave: { waveFPS: 15, digitAnim: '淡入淡出', duration: '0.5 秒', gpu: '停用', warnings: [] },
             ultrasave: { waveFPS: 0, digitAnim: '無', duration: '0 秒', gpu: '停用', warnings: ['液體設定 > 水面樣式 (波浪)', '液體設定 > 顏色交互 (交換)'] }
         };
 
@@ -1688,8 +1647,68 @@
             }
         }
         // JS Driven Wave Animation for Perfect Sync
-        // JS Driven Wave Animation REMOVED -> Now CSS Driven
-        // function startWaveAnimation() { ... }
+        // JS Driven Wave Animation for Perfect Sync
+        function startWaveAnimation() {
+            if (window.waveAnimStarted) return;
+            window.waveAnimStarted = true;
+
+            const duration = 5000; // 5 seconds for one cycle
+            const start = performance.now();
+            const swapContainer = document.getElementById('clock-container-swap');
+            const liquidContainer = document.getElementById('liquid-container');
+
+            let lastFrameTime = 0;
+
+            function animate(now) {
+                // Background Optimization: Pause RAF loop logic if hidden
+                if (document.hidden) {
+                    requestAnimationFrame(animate);
+                    return;
+                }
+
+                // Performance Mode: Get dynamic FPS from config
+                const config = PERF_CONFIGS[performanceMode];
+                const targetFPS = config.waveFPS;
+
+                // Ultrasave: Complete skip
+                if (targetFPS === 0) {
+                    requestAnimationFrame(animate);
+                    return;
+                }
+
+                const frameInterval = 1000 / targetFPS;
+
+                // FPS Throttling
+                const delta = now - lastFrameTime;
+                if (delta < frameInterval) {
+                    requestAnimationFrame(animate);
+                    return;
+                }
+                // Adjust for drift, but careful not to spiral if delta is huge (tab switch)
+                lastFrameTime = now - (delta % frameInterval);
+
+                // Skip updates if Surface is not 'wave' (Zero overhead for Flat/Line modes)
+                if (liquidSettings.surface !== 'wave') {
+                    requestAnimationFrame(animate);
+                    return;
+                }
+
+                // Calculate phase (0 to 1)
+                const elapsed = now - start;
+                const phase = (elapsed % duration) / duration;
+
+                // One full cycle is -100vw
+                const waveX = phase * -100; // -100vw
+
+                // Performance Optimization: Update variable ONLY on specific elements
+                // TARGETING BOTH: Ensures Main Liquid Wave and Swap Mask both move.
+                if (swapContainer) swapContainer.style.setProperty('--wave-x', `${waveX}vw`);
+                if (liquidContainer) liquidContainer.style.setProperty('--wave-x', `${waveX}vw`);
+
+                requestAnimationFrame(animate);
+            }
+            requestAnimationFrame(animate);
+        }
 
         const portraitQuery = window.matchMedia('(orientation: portrait)');
         function handleOrientationChange(e) {
@@ -1981,7 +2000,6 @@
             const p = PALETTE_DATA[currentPaletteIndex];
             document.documentElement.style.setProperty('--color-a', p.colors[0]);
             document.documentElement.style.setProperty('--color-b', p.colors[1]);
-            document.documentElement.style.setProperty('--color-c', p.colors[2]); // Set Color C
 
             // Update Active State
             if (palettePanel.children.length > 0) {
@@ -2084,7 +2102,7 @@
         });
 
         initClock(); setInterval(updateClock, 1000); updateClock();
-        // startWaveAnimation(); // Start the sync loop -> Handled by CSS
+        startWaveAnimation(); // Start the sync loop
         // Burn-in jitter disabled for swap alignment
         // setInterval(() => {
         //     const x = Math.floor(Math.random() * MAX_JITTER * 2) - MAX_JITTER, y = Math.floor(Math.random() * MAX_JITTER * 2) - MAX_JITTER;
@@ -2200,20 +2218,14 @@
         function applyPerformanceMode(mode) {
             performanceMode = mode;
 
-            // CSS Animation Control
+            // Apply mode-specific settings
             if (mode === 'ultrasave') {
-                // Pause animation in ultra save
-                document.body.style.animationPlayState = 'paused';
-
                 // Force disable wave and swap
                 liquidSettings.surface = 'flat';
                 liquidSettings.interact = 'off';
                 liquidContainer.classList.remove('surface-wave', 'surface-line');
                 liquidContainer.classList.add('surface-flat');
                 body.classList.remove('line-mode', 'swap-active', 'liquid-interact');
-            } else {
-                // Running in standard and powersave (CSS is efficient enough)
-                document.body.style.animationPlayState = 'running';
             }
 
             updateControlStates();
