@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>TVcabinet Clock (v15 Test)</title>
+    <title>TVcabinet Clock (v16)</title>
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icon.png">
     <style>
@@ -46,6 +46,7 @@
         body {
             --wave-height: 75px;
             /* Default Medium */
+            --water-opacity: var(--liquid-opacity);
             background-color: var(--bg-color);
             margin: 0;
             height: 100vh;
@@ -63,17 +64,26 @@
             bottom: 0;
             left: 0;
             width: 100%;
-            height: 0%;
+            height: 100%;
             z-index: 1;
             pointer-events: none;
-            transition: height 1s linear;
+            /* 水位用 transform 升降：只移動圖層，不重新排版也不重畫 */
+            transform: translate3d(0, 100%, 0);
+            transition: transform 1s linear;
+            will-change: transform;
             opacity: 0;
             visibility: hidden;
         }
 
+        /* 水面和水體先用不透明的顏色重疊畫好，再整片調成半透明，交界處才不會有線 */
         body.show-liquid #liquid-container {
-            opacity: 1;
+            opacity: var(--water-opacity);
             visibility: visible;
+        }
+
+        /* 夜間的水比較淡；「夜間 + 刻度」沿用設定的濃度 */
+        body.night-mode:not(.line-mode) {
+            --water-opacity: 0.1;
         }
 
         #liquid-fill {
@@ -83,32 +93,65 @@
             width: 100%;
             height: 100%;
             background-color: var(--color-a);
-            opacity: var(--liquid-opacity);
             transition: background-color 2s ease;
         }
 
+        /* 波浪：外層只負責左右移動（交給 GPU），波浪形狀畫在 ::before 裡，只畫一次。
+           遮罩不能直接放在會移動的那一層，否則每一格都要重新合成遮罩。 */
         #liquid-surface {
             position: absolute;
             top: calc(var(--wave-height) * -1);
             left: 0;
             width: 200%;
-            height: var(--wave-height);
+            height: calc(var(--wave-height) + 2px); /* 和水體重疊 2px，避免接縫 */
+            will-change: transform;
+            animation: wave-flow 5s linear infinite;
+        }
+
+        #liquid-surface::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
             background-color: var(--color-a);
-            opacity: var(--liquid-opacity);
             mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 100' preserveAspectRatio='none'%3E%3Cpath d='M0,50 Q250,0 500,50 T1000,50 L1000,100 L0,100 Z' fill='black' /%3E%3C/svg%3E");
             -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 100' preserveAspectRatio='none'%3E%3Cpath d='M0,50 Q250,0 500,50 T1000,50 L1000,100 L0,100 Z' fill='black' /%3E%3C/svg%3E");
             mask-size: 50% 100%;
             -webkit-mask-size: 50% 100%;
             mask-repeat: repeat-x;
             -webkit-mask-repeat: repeat-x;
-            /* JS Controlled Animation for Sync */
-            /* width: 200% so we translate from 0 to -50% (which is -100vw) */
-            transform: translateX(var(--wave-x, 0px));
-            /* will-change removed for power saving */
             transition: background-color 2s ease;
         }
 
-        /* Keyframes removed - moved to JS */
+        /* 寬度 200%，所以 -50% 剛好是一個完整的波 */
+        @keyframes wave-flow {
+            from { transform: translate3d(0, 0, 0); }
+            to { transform: translate3d(-50%, 0, 0); }
+        }
+
+        /* iOS 16.2 以上：背景固定是黑色，先把水的顏色和黑色混好，連半透明疊加都省下來 */
+        @supports (color: color-mix(in srgb, red calc(0.3 * 100%), black)) {
+            body.show-liquid #liquid-container {
+                opacity: 1;
+            }
+
+            #liquid-fill,
+            #liquid-surface::before {
+                background-color: color-mix(in srgb, var(--color-a) calc(var(--water-opacity) * 100%), black);
+            }
+        }
+
+        body:not(.show-liquid) #liquid-surface {
+            animation: none;
+        }
+
+        /* 「交換」模式的波浪要和文字遮罩逐格對齊，仍由 JS 驅動 */
+        body.swap-active #liquid-surface {
+            animation: none;
+            transform: translate3d(var(--wave-x, 0px), 0, 0);
+        }
 
         #liquid-container.surface-flat #liquid-surface {
             display: none;
@@ -124,7 +167,7 @@
         body.line-mode.show-water-fill #liquid-fill {
             display: block !important;
             visibility: visible !important;
-            opacity: var(--liquid-opacity) !important;
+            opacity: 1 !important;
         }
 
         #liquid-scale {
@@ -212,7 +255,7 @@
         }
 
         #liquid-container.step-anim {
-            transition: height 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
 
         body.liquid-interact #clock-container,
@@ -616,12 +659,6 @@
         body.night-mode #date {
             color: var(--text-color-night);
             opacity: 0.4;
-        }
-
-        body.night-mode #liquid-fill,
-        body.night-mode #liquid-surface {
-            background-color: var(--text-color-night);
-            opacity: 0.1 !important;
         }
 
         #night-overlay {
@@ -1143,6 +1180,47 @@
         .perf-warning-item {
             padding: 2px 0;
         }
+
+        /* ===== v16 省電 ===== */
+        /* 沒有用到的圖層就不要存在 */
+        body:not(.swap-active) #clock-container-swap {
+            display: none;
+        }
+
+        body:not(.show-controls) .btn {
+            backdrop-filter: none;
+        }
+
+        /* 閃爍的冒號不做混色，這樣它只是改變透明度，不必重算整組數字 */
+        .colon.blink {
+            mix-blend-mode: normal;
+        }
+
+        /* 極省模式：完全靜止，畫面只在數字或水位改變時更新一次 */
+        body.perf-static *,
+        body.perf-static *::before,
+        body.perf-static *::after {
+            animation: none !important;
+            transition: none !important;
+        }
+
+        /* 防烙印：每分鐘整體漂移最多 3 像素（交換模式需要像素對齊，所以除外） */
+        body:not(.swap-active) #clock-container,
+        body:not(.swap-active) #date,
+        body:not(.swap-active) #ampm-standalone {
+            translate: var(--jitter-x, 0px) var(--jitter-y, 0px);
+        }
+
+        body:not(.swap-active) #clock-container #date {
+            translate: none;
+        }
+
+        /* 橫放且隱藏日期時，數字已經貼到左右邊緣，只能上下漂移 */
+        @media (orientation: landscape) {
+            body.hide-date:not(.swap-active) #clock-container {
+                translate: 0 var(--jitter-y, 0px);
+            }
+        }
     </style>
 </head>
 
@@ -1306,7 +1384,7 @@
         </div>
     </div>
     <script>
-        const BURN_IN_INTERVAL = 60000, MAX_JITTER = 20;
+        const MAX_JITTER = 12;
         const PALETTE_DATA = [
             { name: "經典藍", colors: ['#4facfe', '#00f2fe'], enabled: true },
             { name: "日落氛圍", colors: ['#ff512f', '#dd2476'], enabled: true }, /* Adjusted to Bloody Mary / Deep Sunset */
@@ -1340,10 +1418,11 @@
 
         // Performance Mode: 'standard', 'powersave', 'ultrasave'
         let performanceMode = 'powersave';
+        let riseBeforeStatic = ''; // 進入極省前的上升效果，離開時還原
         const PERF_CONFIGS = {
             standard: { waveFPS: 30, digitAnim: '旋轉 + 縮放', duration: '3 秒', gpu: '啟用', warnings: [] },
-            powersave: { waveFPS: 15, digitAnim: '淡入淡出', duration: '0.5 秒', gpu: '停用', warnings: [] },
-            ultrasave: { waveFPS: 0, digitAnim: '無', duration: '0 秒', gpu: '停用', warnings: ['液體設定 > 水面樣式 (波浪)', '液體設定 > 顏色交互 (交換)'] }
+            powersave: { waveFPS: 15, digitAnim: '淡入淡出', duration: '0.5 秒', gpu: '啟用', warnings: [] },
+            ultrasave: { waveFPS: 0, digitAnim: '無', duration: '0 秒', gpu: '停用', warnings: ['波浪靜止不流動', '冒號與日期不閃爍', '液體設定 > 顏色交互 (交換)'] }
         };
 
         const body = document.body, nightOverlay = document.getElementById('night-overlay');
@@ -1507,6 +1586,9 @@
                     if (liquidSettings.waterFill && liquidSettings.surface === 'line' && liquidSettings.rise !== 'step') applyRiseMode('step');
                 }
                 updateControlStates();
+                updateClock();
+                startWaveAnimation();
+                scheduleTick();
             });
         });
 
@@ -1548,20 +1630,22 @@
 
         function applyRiseMode(mode) {
             liquidSettings.rise = mode;
-            const currentHeight = liquidContainer.style.height || '0%';
             liquidContainer.style.transition = 'none';
-            liquidContainer.style.height = currentHeight;
             liquidContainer.offsetHeight;
             if (mode === 'step') {
                 liquidContainer.classList.add('step-anim');
                 liquidContainer.style.transition = '';
             } else {
                 liquidContainer.classList.remove('step-anim');
-                liquidContainer.style.transition = 'height 1s linear';
+                liquidContainer.style.transition = 'transform 1s linear';
             }
         }
 
-
+        // pct: 0 = 沒水, 100 = 滿
+        function setWater(pct, transition) {
+            liquidContainer.style.transition = transition;
+            liquidContainer.style.transform = `translate3d(0, ${(100 - pct).toFixed(3)}%, 0)`;
+        }
 
         function renderPalettePanel() {
             palettePanel.innerHTML = '';
@@ -1646,10 +1730,14 @@
                 }
             }
         }
-        // JS Driven Wave Animation for Perfect Sync
-        // JS Driven Wave Animation for Perfect Sync
+        // 一般的波浪由 CSS 動畫（GPU）移動；只有「交換」模式需要 JS 逐格同步波浪與文字遮罩
+        function waveShouldRun() {
+            return !document.hidden && isLiquidVisible && liquidSettings.surface === 'wave'
+                && body.classList.contains('swap-active') && PERF_CONFIGS[performanceMode].waveFPS > 0;
+        }
+
         function startWaveAnimation() {
-            if (window.waveAnimStarted) return;
+            if (window.waveAnimStarted || !waveShouldRun()) return;
             window.waveAnimStarted = true;
 
             const duration = 5000; // 5 seconds for one cycle
@@ -1660,9 +1748,9 @@
             let lastFrameTime = 0;
 
             function animate(now) {
-                // Background Optimization: Pause RAF loop logic if hidden
-                if (document.hidden) {
-                    requestAnimationFrame(animate);
+                // 不需要時整個停掉迴圈，而不是空轉
+                if (!waveShouldRun()) {
+                    window.waveAnimStarted = false;
                     return;
                 }
 
@@ -1813,16 +1901,15 @@
                 if (liquidSettings.rise === 'step') {
                     liquidContainer.classList.add('step-anim');
                     if (s === 0) {
-                        if (liquidSettings.reset === 'drain') { liquidContainer.style.transition = 'height 0.8s ease-out'; liquidContainer.style.height = '0%'; }
-                        else { liquidContainer.style.transition = 'none'; liquidContainer.style.height = '0%'; liquidContainer.offsetHeight; liquidContainer.style.transition = ''; }
-                    } else { liquidContainer.style.height = `${pct}%`; }
+                        if (liquidSettings.reset === 'drain') setWater(0, 'transform 0.8s ease-out');
+                        else { setWater(0, 'none'); liquidContainer.offsetHeight; liquidContainer.style.transition = ''; }
+                    } else setWater(pct, '');
                 } else {
                     liquidContainer.classList.remove('step-anim');
-                    liquidContainer.style.transition = 'height 1s linear';
                     if (s === 0) {
-                        if (liquidSettings.reset === 'drain') { liquidContainer.style.transition = 'height 0.8s ease-out'; liquidContainer.style.height = '0%'; }
-                        else { liquidContainer.style.transition = 'none'; liquidContainer.style.height = '0%'; liquidContainer.offsetHeight; liquidContainer.style.transition = 'height 1s linear'; }
-                    } else { liquidContainer.style.height = `${pct}%`; }
+                        if (liquidSettings.reset === 'drain') setWater(0, 'transform 0.8s ease-out');
+                        else { setWater(0, 'none'); liquidContainer.offsetHeight; liquidContainer.style.transition = 'transform 1s linear'; }
+                    } else setWater(pct, 'transform 1s linear');
                 }
 
                 const th = (30 / window.innerHeight) * 100;
@@ -1832,7 +1919,7 @@
 
                 // Update Swap Mask Position
                 const swapContainer = document.getElementById('clock-container-swap');
-                if (swapContainer) {
+                if (swapContainer && body.classList.contains('swap-active')) {
                     const maskYPx = window.innerHeight * ((100 - pct) / 100);
                     swapContainer.style.setProperty('--mask-y-px', `${maskYPx}px`);
 
@@ -1882,11 +1969,12 @@
 
             const wk = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
             const dateStr = (ap && isDateVisible) ? `${ap}｜${now.getMonth() + 1}月${now.getDate()}日 ${wk[now.getDay()]}` : `${now.getMonth() + 1}月${now.getDate()}日 ${wk[now.getDay()]}`;
-            document.getElementById('date').textContent = dateStr;
+            const dateEl = document.getElementById('date');
+            if (dateEl.textContent !== dateStr) dateEl.textContent = dateStr;
 
             // Sync dummy date text for perfect alignment in portrait swap
             const ds = document.getElementById('date-swap-dummy');
-            if (ds) ds.textContent = dateStr;
+            if (ds && ds.textContent !== dateStr) ds.textContent = dateStr;
         }
 
         function updateDigitInWrapper(w, nc, wrapperIndex, isMinutesRow) {
@@ -2090,6 +2178,8 @@
             updateControlStates();
             updatePanelUI(); // Sync all new values to panels
             updateClock();
+            startWaveAnimation();
+            scheduleTick();
         }
 
 
@@ -2097,20 +2187,35 @@
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden) {
                 updateClock();
-                // Optionally restart wave if somehow needed, but loop handles resumption automatically
+                startWaveAnimation();
+                scheduleTick();
             }
         });
 
-        initClock(); setInterval(updateClock, 1000); updateClock();
-        startWaveAnimation(); // Start the sync loop
-        // Burn-in jitter disabled for swap alignment
-        // setInterval(() => {
-        //     const x = Math.floor(Math.random() * MAX_JITTER * 2) - MAX_JITTER, y = Math.floor(Math.random() * MAX_JITTER * 2) - MAX_JITTER;
-        //     const transform = `translate(${x}px, ${y}px)`;
-        //     clockContainer.style.transform = transform;
-        //     const clockContainerSwap = document.getElementById('clock-container-swap');
-        //     if (clockContainerSwap) clockContainerSwap.style.transform = transform;
-        // }, BURN_IN_INTERVAL);
+        // 對齊整秒更新；沒有水位時畫面只有分鐘會變，一分鐘醒來一次就好
+        let tickTimer = 0;
+        function scheduleTick() {
+            clearTimeout(tickTimer);
+            const step = isLiquidVisible ? 1000 : 60000;
+            tickTimer = setTimeout(() => { updateClock(); moveForBurnIn(); scheduleTick(); }, step - (Date.now() % step) + 15);
+        }
+
+        // 每分鐘隨機漂移 0 到 3 像素（最遠離中心 MAX_JITTER），看不出跳動，長時間下來仍會分散亮點
+        let lastJitterMinute = Math.floor(Date.now() / 60000), jitterX = 0, jitterY = 0;
+        function moveForBurnIn() {
+            const minute = Math.floor(Date.now() / 60000);
+            if (minute === lastJitterMinute) return;
+            lastJitterMinute = minute;
+            const drift = v => Math.max(-MAX_JITTER, Math.min(MAX_JITTER, v + Math.floor(Math.random() * 7) - 3));
+            jitterX = drift(jitterX);
+            jitterY = drift(jitterY);
+            body.style.setProperty('--jitter-x', jitterX + 'px');
+            body.style.setProperty('--jitter-y', jitterY + 'px');
+        }
+
+        initClock();
+        applyPerformanceMode(performanceMode);
+        updateClock();
 
         // Palette Button Toggle Panel
         btnPalette.addEventListener('click', e => {
@@ -2194,7 +2299,7 @@
         // Performance Panel Handlers
         function updatePerformanceDisplay() {
             const config = PERF_CONFIGS[performanceMode];
-            document.getElementById('perf-wave').textContent = config.waveFPS === 0 ? '停用' : config.waveFPS + ' fps';
+            document.getElementById('perf-wave').textContent = config.waveFPS === 0 ? '靜止' : '流動';
             document.getElementById('perf-digit').textContent = config.digitAnim;
             document.getElementById('perf-duration').textContent = config.duration;
             document.getElementById('perf-gpu').textContent = config.gpu;
@@ -2218,18 +2323,23 @@
         function applyPerformanceMode(mode) {
             performanceMode = mode;
 
-            // Apply mode-specific settings
-            if (mode === 'ultrasave') {
-                // Force disable wave and swap
-                liquidSettings.surface = 'flat';
+            const isStatic = (mode === 'ultrasave');
+            body.classList.toggle('perf-static', isStatic);
+            if (isStatic) {
+                // 波浪保留造型但不流動；交換與反差需要逐格合成，所以關掉
+                if (!riseBeforeStatic) riseBeforeStatic = liquidSettings.rise;
                 liquidSettings.interact = 'off';
-                liquidContainer.classList.remove('surface-wave', 'surface-line');
-                liquidContainer.classList.add('surface-flat');
-                body.classList.remove('line-mode', 'swap-active', 'liquid-interact');
+                body.classList.remove('swap-active', 'liquid-interact');
+                applyRiseMode('step');
+            } else if (riseBeforeStatic) {
+                applyRiseMode(riseBeforeStatic);
+                riseBeforeStatic = '';
             }
 
             updateControlStates();
             updatePerformanceDisplay();
+            startWaveAnimation();
+            scheduleTick();
         }
 
         document.querySelectorAll('#performance-panel .panel-option[data-setting="perfmode"]').forEach(opt => {
